@@ -1,0 +1,237 @@
+import { useState, useEffect, ReactNode } from 'react';
+import { NavLink, useNavigate } from 'react-router-dom';
+import {
+  LayoutDashboard,
+  Router,
+  Activity,
+  Users,
+  FileText,
+  Network,
+  Cable,
+  Map,
+  Package,
+  AlertTriangle,
+  Settings,
+  Calculator,
+  Boxes,
+  LogOut,
+  Menu,
+  X,
+  Bell,
+  ChevronDown,
+} from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
+import { api } from '@/lib/api';
+import type { Alert } from '@/types';
+import { timeAgo } from '@/lib/utils';
+
+interface LayoutProps {
+  children: ReactNode;
+}
+
+const navItems = [
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/routers', label: 'MikroTik', icon: Router },
+  { to: '/router-monitor', label: 'Monitoring', icon: Activity },
+  { to: '/customers', label: 'Pelanggan', icon: Users },
+  { to: '/invoices', label: 'Tagihan', icon: FileText },
+  { to: '/packages', label: 'Paket', icon: Package },
+  { to: '/olts', label: 'OLT', icon: Network },
+  { to: '/odp', label: 'ODP', icon: Boxes },
+  { to: '/cable-routes', label: 'Jalur Kabel', icon: Cable },
+  { to: '/map', label: 'Peta Jaringan', icon: Map },
+  { to: '/assets', label: 'Aset', icon: Package },
+  { to: '/ratio', label: 'Kalkulator Rasio', icon: Calculator },
+  { to: '/alerts', label: 'Alert', icon: AlertTriangle },
+  { to: '/reports', label: 'Laporan', icon: FileText },
+  { to: '/settings', label: 'Pengaturan', icon: Settings },
+];
+
+export default function Layout({ children }: LayoutProps) {
+  const { user, signOut } = useAuth();
+  const navigate = useNavigate();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const [alerts, setAlerts] = useState<Alert[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    const fetchAlerts = async () => {
+      const data = await api.getAlerts();
+      const unread = (data as Alert[])
+        .filter((a) => !a.is_read)
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+        .slice(0, 10);
+      setAlerts(unread);
+      setUnreadCount(unread.length);
+    };
+    fetchAlerts();
+    const interval = setInterval(fetchAlerts, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate('/login');
+  };
+
+  const markAlertRead = async (id: string) => {
+    await api.markAlertRead(id);
+    setAlerts((prev) => prev.filter((a) => a.id !== id));
+    setUnreadCount((prev) => Math.max(0, prev - 1));
+  };
+
+  return (
+    <div className="flex h-screen bg-slate-50">
+      {/* Sidebar */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 w-64 transform bg-slate-900 transition-transform duration-300 lg:static lg:translate-x-0 ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div className="flex h-16 items-center justify-between border-b border-slate-800 px-6">
+          <div className="flex items-center gap-2">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600">
+              <Network className="h-5 w-5 text-white" />
+            </div>
+            <span className="text-lg font-bold text-white">ISP Billing</span>
+          </div>
+          <button
+            onClick={() => setSidebarOpen(false)}
+            className="text-slate-400 hover:text-white lg:hidden"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+          {navItems.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.to === '/'}
+              onClick={() => setSidebarOpen(false)}
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                  isActive
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                }`
+              }
+            >
+              <item.icon className="h-5 w-5 flex-shrink-0" />
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="border-t border-slate-800 p-4">
+          <div className="flex items-center gap-3 rounded-lg bg-slate-800 p-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-600 text-sm font-bold text-white">
+              {user?.full_name?.[0]?.toUpperCase() ?? 'A'}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium text-white">{user?.full_name ?? 'Admin'}</p>
+              <p className="truncate text-xs text-slate-400 capitalize">{user?.role ?? 'admin'}</p>
+            </div>
+            <button onClick={handleSignOut} className="text-slate-400 hover:text-red-400" title="Keluar">
+              <LogOut className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {sidebarOpen && (
+        <div className="fixed inset-0 z-30 bg-slate-900/50 lg:hidden" onClick={() => setSidebarOpen(false)} />
+      )}
+
+      {/* Main content */}
+      <div className="flex flex-1 flex-col overflow-hidden">
+        {/* Top bar */}
+        <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 lg:px-6">
+          <button onClick={() => setSidebarOpen(true)} className="text-slate-600 lg:hidden">
+            <Menu className="h-6 w-6" />
+          </button>
+
+          <div className="flex-1" />
+
+          <div className="relative">
+            <button
+              onClick={() => setAlertsOpen(!alertsOpen)}
+              className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+            >
+              <Bell className="h-5 w-5" />
+              {unreadCount > 0 && (
+                <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+
+            {alertsOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setAlertsOpen(false)} />
+                <div className="absolute right-0 z-50 mt-2 w-80 rounded-xl border border-slate-200 bg-white shadow-xl">
+                  <div className="border-b border-slate-200 px-4 py-3">
+                    <h3 className="text-sm font-semibold text-slate-900">Notifikasi</h3>
+                  </div>
+                  <div className="max-h-96 overflow-y-auto">
+                    {alerts.length === 0 ? (
+                      <p className="px-4 py-8 text-center text-sm text-slate-500">Tidak ada notifikasi</p>
+                    ) : (
+                      alerts.map((alert) => (
+                        <div
+                          key={alert.id}
+                          onClick={() => markAlertRead(alert.id)}
+                          className="cursor-pointer border-b border-slate-100 px-4 py-3 hover:bg-slate-50"
+                        >
+                          <div className="flex items-start gap-2">
+                            <span
+                              className={`mt-1 h-2 w-2 flex-shrink-0 rounded-full ${
+                                alert.severity === 'critical'
+                                  ? 'bg-red-500'
+                                  : alert.severity === 'warning'
+                                  ? 'bg-yellow-500'
+                                  : 'bg-blue-500'
+                              }`}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-medium text-slate-900">{alert.title}</p>
+                              <p className="text-xs text-slate-500">{alert.message}</p>
+                              <p className="mt-1 text-xs text-slate-400">{timeAgo(alert.created_at)}</p>
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  <div className="border-t border-slate-200 p-2">
+                    <NavLink
+                      to="/alerts"
+                      onClick={() => setAlertsOpen(false)}
+                      className="block rounded-lg px-3 py-2 text-center text-sm text-blue-600 hover:bg-blue-50"
+                    >
+                      Lihat semua alert
+                    </NavLink>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          <div className="ml-3 flex items-center gap-2 border-l border-slate-200 pl-3">
+            <div className="hidden text-right sm:block">
+              <p className="text-sm font-medium text-slate-900">{user?.full_name}</p>
+              <p className="text-xs text-slate-500 capitalize">{user?.role}</p>
+            </div>
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-600">
+              {user?.full_name?.[0]?.toUpperCase() ?? 'A'}
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 overflow-y-auto p-4 lg:p-6">{children}</main>
+      </div>
+    </div>
+  );
+}

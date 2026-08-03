@@ -1,0 +1,75 @@
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider, useAuth } from '@/context/AuthContext';
+import Layout from '@/components/Layout';
+import Login from '@/pages/Login';
+import Dashboard from '@/pages/Dashboard';
+import Routers from '@/pages/Routers';
+import RouterMonitor from '@/pages/RouterMonitor';
+import Customers from '@/pages/Customers';
+import Invoices from '@/pages/Invoices';
+import Packages from '@/pages/Packages';
+import Olts from '@/pages/Olts';
+import OdpPage from '@/pages/OdpPage';
+import CableRoutes from '@/pages/CableRoutes';
+import NetworkMap from '@/pages/NetworkMap';
+import Assets from '@/pages/Assets';
+import Alerts from '@/pages/Alerts';
+import RatioCalculator from '@/pages/RatioCalculator';
+import Reports from '@/pages/Reports';
+import Settings from '@/pages/Settings';
+
+function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-slate-50">
+        <div className="animate-spin rounded-full h-12 w-12 border-4 border-blue-600 border-t-transparent" />
+      </div>
+    );
+  }
+  if (!user) return <Navigate to="/login" replace />;
+  return <Layout>{children}</Layout>;
+}
+
+function AppRoutes() {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-slate-50">
+        <div className="animate-spin rounded-full h-12 w-12 border-4 border-blue-600 border-t-transparent" />
+      </div>
+    );
+  }
+
+  return (
+    <Routes>
+      <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
+      <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+      <Route path="/routers" element={<ProtectedRoute><Routers /></ProtectedRoute>} />
+      <Route path="/router-monitor" element={<ProtectedRoute><RouterMonitor /></ProtectedRoute>} />
+      <Route path="/customers" element={<ProtectedRoute><Customers /></ProtectedRoute>} />
+      <Route path="/invoices" element={<ProtectedRoute><Invoices /></ProtectedRoute>} />
+      <Route path="/packages" element={<ProtectedRoute><Packages /></ProtectedRoute>} />
+      <Route path="/olts" element={<ProtectedRoute><Olts /></ProtectedRoute>} />
+      <Route path="/odp" element={<ProtectedRoute><OdpPage /></ProtectedRoute>} />
+      <Route path="/cable-routes" element={<ProtectedRoute><CableRoutes /></ProtectedRoute>} />
+      <Route path="/map" element={<ProtectedRoute><NetworkMap /></ProtectedRoute>} />
+      <Route path="/assets" element={<ProtectedRoute><Assets /></ProtectedRoute>} />
+      <Route path="/alerts" element={<ProtectedRoute><Alerts /></ProtectedRoute>} />
+      <Route path="/ratio" element={<ProtectedRoute><RatioCalculator /></ProtectedRoute>} />
+      <Route path="/reports" element={<ProtectedRoute><Reports /></ProtectedRoute>} />
+      <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
+    </AuthProvider>
+  );
+}
